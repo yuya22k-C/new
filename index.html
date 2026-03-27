@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>トマト開花記録ダッシュボード</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Hiragino Sans', 'Meiryo', sans-serif;
+      background: #f5f5f5;
+      color: #333;
+      font-size: 14px;
+    }
+    header {
+      background: #c0392b;
+      color: white;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { font-size: 18px; font-weight: bold; }
+    header .subtitle { font-size: 12px; opacity: 0.8; }
+
+    .house-tabs {
+      display: flex;
+      background: #fff;
+      border-bottom: 2px solid #e0e0e0;
+      padding: 0 16px;
+      overflow-x: auto;
+      gap: 4px;
+    }
+    .house-tab {
+      padding: 10px 20px;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      white-space: nowrap;
+      font-weight: 500;
+      color: #666;
+      transition: all 0.15s;
+      margin-bottom: -2px;
+    }
+    .house-tab:hover { color: #c0392b; background: #fdf0ef; }
+    .house-tab.active { color: #c0392b; border-bottom-color: #c0392b; font-weight: bold; }
+    .house-tab-add {
+      padding: 10px 16px;
+      cursor: pointer;
+      color: #999;
+      font-size: 18px;
+      line-height: 1;
+      align-self: center;
+    }
+    .house-tab-add:hover { color: #c0392b; }
+
+    .main { padding: 16px; }
+
+    .house-panel { display: none; }
+    .house-panel.active { display: block; }
+
+    .house-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .house-title { font-size: 16px; font-weight: bold; color: #c0392b; }
+
+    .variety-section { margin-bottom: 24px; }
+    .variety-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #fff;
+      border-left: 4px solid #e74c3c;
+      padding: 8px 12px;
+      margin-bottom: 8px;
+      border-radius: 0 4px 4px 0;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .variety-name { font-weight: bold; font-size: 15px; }
+    .variety-pos { font-size: 12px; color: #888; background: #f0f0f0; padding: 2px 6px; border-radius: 3px; }
+    .variety-note { font-size: 12px; color: #e67e22; background: #fef9e7; padding: 2px 8px; border-radius: 3px; }
+
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    th {
+      background: #fdf0ef;
+      color: #c0392b;
+      padding: 8px 10px;
+      text-align: center;
+      font-weight: bold;
+      font-size: 12px;
+      border-bottom: 2px solid #e8c4c0;
+      white-space: nowrap;
+    }
+    td {
+      padding: 6px 10px;
+      text-align: center;
+      border-bottom: 1px solid #f0f0f0;
+      white-space: nowrap;
+    }
+    td:first-child { text-align: left; font-weight: 500; color: #555; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #fdf8f8; }
+    td[contenteditable="true"] { cursor: text; outline: none; }
+    td[contenteditable="true"]:focus {
+      background: #fff8e1;
+      outline: 2px solid #f39c12;
+      outline-offset: -2px;
+    }
+    .note-row td {
+      background: #fef9e7;
+      color: #8c6d0a;
+      font-style: italic;
+      font-size: 12px;
+      text-align: left;
+    }
+    .stage-row td:first-child {
+      color: #7f8c8d;
+      font-size: 12px;
+    }
+
+    .btn {
+      padding: 6px 12px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 13px;
+      font-family: inherit;
+      transition: background 0.15s;
+    }
+    .btn-primary { background: #c0392b; color: white; }
+    .btn-primary:hover { background: #a93226; }
+    .btn-secondary { background: #ecf0f1; color: #555; }
+    .btn-secondary:hover { background: #dde1e4; }
+    .btn-sm { padding: 4px 8px; font-size: 12px; }
+
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.4);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff;
+      border-radius: 8px;
+      padding: 24px;
+      width: 340px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+    }
+    .modal h3 { margin-bottom: 16px; font-size: 16px; color: #c0392b; }
+    .form-row { margin-bottom: 12px; }
+    .form-row label { display: block; font-size: 12px; color: #666; margin-bottom: 4px; }
+    .form-row input, .form-row select {
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    .form-row input:focus, .form-row select:focus {
+      outline: none;
+      border-color: #c0392b;
+    }
+    .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+
+    .badge-new {
+      font-size: 10px;
+      background: #e74c3c;
+      color: white;
+      padding: 1px 5px;
+      border-radius: 3px;
+      vertical-align: middle;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      color: #aaa;
+    }
+
+    @media (max-width: 600px) {
+      th, td { padding: 5px 7px; font-size: 12px; }
+      .main { padding: 10px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🍅 トマト開花記録ダッシュボード</h1>
+    <div class="subtitle">各ハウスの開花・着果・収穫データを管理</div>
+  </div>
+</header>
+
+<div class="house-tabs" id="houseTabs"></div>
+
+<div class="main" id="mainContent"></div>
+
+<!-- ハウス追加モーダル -->
+<div class="modal-backdrop" id="addHouseModal">
+  <div class="modal">
+    <h3>ハウスを追加</h3>
+    <div class="form-row">
+      <label>ハウス名</label>
+      <input type="text" id="newHouseName" placeholder="例：1号棟、Aハウス">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('addHouseModal')">キャンセル</button>
+      <button class="btn btn-primary" onclick="addHouse()">追加</button>
+    </div>
+  </div>
+</div>
+
+<!-- 品種追加モーダル -->
+<div class="modal-backdrop" id="addVarietyModal">
+  <div class="modal">
+    <h3>品種を追加</h3>
+    <div class="form-row">
+      <label>品種名</label>
+      <input type="text" id="newVarietyName" placeholder="例：アルル、アイコ">
+    </div>
+    <div class="form-row">
+      <label>場所・区画（任意）</label>
+      <input type="text" id="newVarietyPos" placeholder="例：4-E、13-W">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('addVarietyModal')">キャンセル</button>
+      <button class="btn btn-primary" onclick="addVariety()">追加</button>
+    </div>
+  </div>
+</div>
+
+<!-- 行追加モーダル -->
+<div class="modal-backdrop" id="addRowModal">
+  <div class="modal">
+    <h3>記録を追加</h3>
+    <div class="form-row">
+      <label>段数（任意）</label>
+      <input type="text" id="newStage" placeholder="例：1、2、3">
+    </div>
+    <div class="form-row">
+      <label>開花日</label>
+      <input type="text" id="newFlowerDate" placeholder="例：12/1、1/15">
+    </div>
+    <div class="form-row">
+      <label>花数</label>
+      <input type="number" id="newFlowerCount" min="0">
+    </div>
+    <div class="form-row">
+      <label>着花数</label>
+      <input type="number" id="newFruitSet" min="0">
+    </div>
+    <div class="form-row">
+      <label>収穫開始</label>
+      <input type="text" id="newHarvestStart" placeholder="例：1/30">
+    </div>
+    <div class="form-row">
+      <label>収穫終了</label>
+      <input type="text" id="newHarvestEnd" placeholder="例：2/19">
+    </div>
+    <div class="form-row">
+      <label>備考（任意）</label>
+      <input type="text" id="newMemo" placeholder="例：折れた？、ピンチ済み">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('addRowModal')">キャンセル</button>
+      <button class="btn btn-primary" onclick="addRow()">追加</button>
+    </div>
+  </div>
+</div>
+
+<!-- メモ追加モーダル -->
+<div class="modal-backdrop" id="addNoteModal">
+  <div class="modal">
+    <h3>メモを追加</h3>
+    <div class="form-row">
+      <label>メモ内容</label>
+      <input type="text" id="newNoteText" placeholder="例：病気処理により消滅">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-secondary" onclick="closeModal('addNoteModal')">キャンセル</button>
+      <button class="btn btn-primary" onclick="addNote()">追加</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ========== DATA ==========
+const STORAGE_KEY = 'tomato_dashboard_v1';
+
+function defaultData() {
+  return {
+    activeHouse: 0,
+    houses: [
+      {
+        name: '2号棟',
+        varieties: [
+          {
+            name: 'アルル',
+            position: '4-E',
+            notes: [],
+            rows: [
+              { stage: '', flowerDate: '12/1',  flowerCount: '22', fruitSet: '22', harvestStart: '1/30', harvestEnd: '2/19', memo: '21' },
+              { stage: '', flowerDate: '12/9',  flowerCount: '21', fruitSet: '19', harvestStart: '2/11', harvestEnd: '2/25', memo: '' },
+              { stage: '', flowerDate: '12/18', flowerCount: '22', fruitSet: '20', harvestStart: '2/22', harvestEnd: '3/7',  memo: '5' },
+              { stage: '', flowerDate: '12/30', flowerCount: '21', fruitSet: '18', harvestStart: '2/28', harvestEnd: '3/19', memo: '15' },
+              { stage: '', flowerDate: '1/9',   flowerCount: '28', fruitSet: '15', harvestStart: '3/17', harvestEnd: '',     memo: '' },
+              { stage: '', flowerDate: '1/18',  flowerCount: '36', fruitSet: '13', harvestStart: '3/27', harvestEnd: '',     memo: '' },
+              { stage: '', flowerDate: '1/29',  flowerCount: '15', fruitSet: '13', harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '', flowerDate: '2/11',  flowerCount: '19', fruitSet: '17', harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '', flowerDate: '2/26',  flowerCount: '17', fruitSet: '14', harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '', flowerDate: '3/9',   flowerCount: '',   fruitSet: '',   harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '', flowerDate: '3/18',  flowerCount: '',   fruitSet: '',   harvestStart: '',     harvestEnd: '',     memo: '' },
+            ]
+          },
+          {
+            name: 'アイコ',
+            position: '13-W',
+            notes: ['ピンチ済み！　3/3完了'],
+            rows: [
+              { stage: '', flowerDate: '11/18', flowerCount: '11', fruitSet: '11', harvestStart: '1/14', harvestEnd: '2/7',  memo: '1' },
+              { stage: '', flowerDate: '11/24', flowerCount: '12', fruitSet: '12', harvestStart: '1/21', harvestEnd: '2/13', memo: '4' },
+              { stage: '', flowerDate: '12/3',  flowerCount: '12', fruitSet: '10', harvestStart: '1/30', harvestEnd: '2/21', memo: '8' },
+              { stage: '', flowerDate: '12/11', flowerCount: '20', fruitSet: '19', harvestStart: '2/7',  harvestEnd: '2/28', memo: '' },
+              { stage: '', flowerDate: '12/20', flowerCount: '13', fruitSet: '9',  harvestStart: '2/17', harvestEnd: '3/3',  memo: '2' },
+              { stage: '', flowerDate: '12/27', flowerCount: '14', fruitSet: '10', harvestStart: '2/24', harvestEnd: '3/14', memo: '6' },
+              { stage: '', flowerDate: '1/5',   flowerCount: '10', fruitSet: '9',  harvestStart: '3/14', harvestEnd: '',     memo: '' },
+              { stage: '', flowerDate: '1/14',  flowerCount: '12', fruitSet: '8',  harvestStart: '3/22', harvestEnd: '',     memo: '' },
+              { stage: '', flowerDate: '1/25',  flowerCount: '10', fruitSet: '6',  harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '', flowerDate: '2/6',   flowerCount: '7',  fruitSet: '5',  harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '', flowerDate: '2/17',  flowerCount: '7',  fruitSet: '7',  harvestStart: '',     harvestEnd: '',     memo: '' },
+            ]
+          },
+          {
+            name: 'アイコ',
+            position: '21-E',
+            notes: [],
+            rows: [
+              { stage: '', flowerDate: '11/18', flowerCount: '13', fruitSet: '13', harvestStart: '1/14', harvestEnd: '2/7',  memo: '2' },
+              { stage: '', flowerDate: '11/24', flowerCount: '13', fruitSet: '12', harvestStart: '1/22', harvestEnd: '2/16', memo: '5' },
+              { stage: '', flowerDate: '12/2',  flowerCount: '15', fruitSet: '13', harvestStart: '1/30', harvestEnd: '2/24', memo: '12' },
+              { stage: '', flowerDate: '12/10', flowerCount: '21', fruitSet: '15', harvestStart: '2/9',  harvestEnd: '3/1',  memo: '2' },
+              { stage: '', flowerDate: '12/17', flowerCount: '24', fruitSet: '21', harvestStart: '',     harvestEnd: '',     memo: '折れた？' },
+              { stage: '', flowerDate: '12/26', flowerCount: '15', fruitSet: '15', harvestStart: '3/1',  harvestEnd: '3/26', memo: '' },
+              { stage: '', flowerDate: '1/4',   flowerCount: '14', fruitSet: '10', harvestStart: '3/14', harvestEnd: '',     memo: '' },
+              { stage: '', flowerDate: '1/14',  flowerCount: '13', fruitSet: '12', harvestStart: '3/19', harvestEnd: '',     memo: '' },
+              { stage: '', flowerDate: '1/21',  flowerCount: '10', fruitSet: '3',  harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '', flowerDate: '1/28',  flowerCount: '13', fruitSet: '12', harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '', flowerDate: '2/7',   flowerCount: '22', fruitSet: '19', harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '', flowerDate: '2/17',  flowerCount: '11', fruitSet: '11', harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '', flowerDate: '2/28',  flowerCount: '11', fruitSet: '10', harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '', flowerDate: '3/7',   flowerCount: '11', fruitSet: '10', harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '', flowerDate: '3/18',  flowerCount: '',   fruitSet: '',   harvestStart: '',     harvestEnd: '',     memo: '' },
+            ]
+          },
+          {
+            name: 'アイコ',
+            position: '28-W',
+            notes: [
+              '※病気処理により消滅',
+              '6段目から新しくした↓',
+              '※またも病気処理により消滅',
+              '→2/10に5段目から新しくした↓',
+              '※またも病気処理により消滅',
+            ],
+            rows: [
+              { stage: '',  flowerDate: '11/18', flowerCount: '12', fruitSet: '12', harvestStart: '1/14', harvestEnd: '',     memo: '' },
+              { stage: '',  flowerDate: '11/24', flowerCount: '13', fruitSet: '12', harvestStart: '1/21', harvestEnd: '',     memo: '' },
+              { stage: '',  flowerDate: '12/5',  flowerCount: '14', fruitSet: '12', harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '',  flowerDate: '12/12', flowerCount: '14', fruitSet: '14', harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '',  flowerDate: '12/21', flowerCount: '14', fruitSet: '14', harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '',  flowerDate: '12/31', flowerCount: '14', fruitSet: '',   harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '',  flowerDate: '1/8',   flowerCount: '',   fruitSet: '',   harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '',  flowerDate: '1/17',  flowerCount: '',   fruitSet: '',   harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '1', flowerDate: '1/5',   flowerCount: '13', fruitSet: '',   harvestStart: '',     harvestEnd: '',     memo: '新規(6段目〜)' },
+              { stage: '2', flowerDate: '1/15',  flowerCount: '12', fruitSet: '',   harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '3', flowerDate: '1/25',  flowerCount: '',   fruitSet: '',   harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '5', flowerDate: '12/20', flowerCount: '11', fruitSet: '11', harvestStart: '',     harvestEnd: '',     memo: '新規(5段目〜)' },
+              { stage: '6', flowerDate: '12/30', flowerCount: '8',  fruitSet: '7',  harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '7', flowerDate: '1/10',  flowerCount: '10', fruitSet: '5',  harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '8', flowerDate: '1/20',  flowerCount: '12', fruitSet: '',   harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '9', flowerDate: '1/29',  flowerCount: '11', fruitSet: '',   harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '10',flowerDate: '2/7',   flowerCount: '',   fruitSet: '',   harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '3', flowerDate: '？',    flowerCount: '',   fruitSet: '',   harvestStart: '2/24', harvestEnd: '',     memo: '新規(現行)' },
+              { stage: '4', flowerDate: '？',    flowerCount: '',   fruitSet: '',   harvestStart: '3/14', harvestEnd: '',     memo: '' },
+              { stage: '5', flowerDate: '2/24',  flowerCount: '',   fruitSet: '',   harvestStart: '3/19', harvestEnd: '',     memo: '' },
+              { stage: '6', flowerDate: '3/8',   flowerCount: '',   fruitSet: '',   harvestStart: '3/26', harvestEnd: '',     memo: '' },
+              { stage: '7', flowerDate: '3/14',  flowerCount: '',   fruitSet: '',   harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '8', flowerDate: '？',    flowerCount: '17', fruitSet: '17', harvestStart: '3/26', harvestEnd: '',     memo: '' },
+              { stage: '9', flowerDate: '1/24',  flowerCount: '19', fruitSet: '17', harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '10',flowerDate: '2/2',   flowerCount: '10', fruitSet: '10', harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '11',flowerDate: '2/14',  flowerCount: '11', fruitSet: '11', harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '12',flowerDate: '2/23',  flowerCount: '17', fruitSet: '12', harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '13',flowerDate: '3/7',   flowerCount: '10', fruitSet: '10', harvestStart: '',     harvestEnd: '',     memo: '' },
+              { stage: '14',flowerDate: '3/15',  flowerCount: '',   fruitSet: '',   harvestStart: '',     harvestEnd: '',     memo: '' },
+            ]
+          }
+        ]
+      }
+    ]
+  };
+}
+
+let data;
+function loadData() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    data = saved ? JSON.parse(saved) : defaultData();
+  } catch(e) {
+    data = defaultData();
+  }
+}
+function saveData() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+}
+
+// ========== STATE ==========
+let currentAddVarietyHouseIdx = null;
+let currentAddRowHouseIdx = null;
+let currentAddRowVarietyIdx = null;
+let currentAddNoteHouseIdx = null;
+let currentAddNoteVarietyIdx = null;
+
+// ========== RENDER ==========
+function render() {
+  renderTabs();
+  renderPanels();
+}
+
+function renderTabs() {
+  const tabs = document.getElementById('houseTabs');
+  tabs.innerHTML = '';
+  data.houses.forEach((h, i) => {
+    const tab = document.createElement('div');
+    tab.className = 'house-tab' + (i === data.activeHouse ? ' active' : '');
+    tab.textContent = h.name;
+    if (i === 0) {
+      const badge = document.createElement('span');
+      badge.className = 'badge-new';
+      badge.textContent = 'new!';
+      badge.style.marginLeft = '6px';
+      tab.appendChild(badge);
+    }
+    tab.onclick = () => { data.activeHouse = i; saveData(); render(); };
+    tabs.appendChild(tab);
+  });
+  const addBtn = document.createElement('div');
+  addBtn.className = 'house-tab-add';
+  addBtn.title = 'ハウスを追加';
+  addBtn.textContent = '+';
+  addBtn.onclick = () => openModal('addHouseModal');
+  tabs.appendChild(addBtn);
+}
+
+function renderPanels() {
+  const main = document.getElementById('mainContent');
+  main.innerHTML = '';
+  data.houses.forEach((house, hi) => {
+    const panel = document.createElement('div');
+    panel.className = 'house-panel' + (hi === data.activeHouse ? ' active' : '');
+    panel.innerHTML = `
+      <div class="house-header">
+        <div class="house-title">■ ${house.name}開花調査</div>
+        <div class="actions">
+          <button class="btn btn-primary btn-sm" onclick="openAddVarietyModal(${hi})">＋品種を追加</button>
+          <button class="btn btn-secondary btn-sm" onclick="exportCSV(${hi})">CSV出力</button>
+          <button class="btn btn-secondary btn-sm" onclick="deleteHouse(${hi})" style="color:#c0392b">削除</button>
+        </div>
+      </div>
+    `;
+    if (house.varieties.length === 0) {
+      panel.innerHTML += `<div class="empty-state">品種がありません。「＋品種を追加」から追加してください。</div>`;
+    }
+    house.varieties.forEach((variety, vi) => {
+      const sec = document.createElement('div');
+      sec.className = 'variety-section';
+      sec.innerHTML = `
+        <div class="variety-header">
+          <span>◾️</span>
+          <span class="variety-name">${escHtml(variety.name)}</span>
+          ${variety.position ? `<span class="variety-pos">${escHtml(variety.position)}</span>` : ''}
+          ${variety.notes.map(n => `<span class="variety-note">${escHtml(n)}</span>`).join('')}
+          <div style="margin-left:auto; display:flex; gap:6px;">
+            <button class="btn btn-primary btn-sm" onclick="openAddRowModal(${hi},${vi})">＋行追加</button>
+            <button class="btn btn-secondary btn-sm" onclick="openAddNoteModal(${hi},${vi})">＋メモ</button>
+            <button class="btn btn-secondary btn-sm" onclick="deleteVariety(${hi},${vi})" style="color:#c0392b">削除</button>
+          </div>
+        </div>
+      `;
+      // Table
+      const wrap = document.createElement('div');
+      wrap.className = 'table-wrap';
+      const table = document.createElement('table');
+      table.innerHTML = `
+        <thead>
+          <tr>
+            <th>段</th>
+            <th>開花日</th>
+            <th>花数</th>
+            <th>着花数</th>
+            <th>収穫開始</th>
+            <th>収穫終了</th>
+            <th>備考</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="tbody-${hi}-${vi}"></tbody>
+      `;
+      wrap.appendChild(table);
+      sec.appendChild(wrap);
+      panel.appendChild(sec);
+
+      // Populate tbody after DOM insert
+      setTimeout(() => {
+        const tbody = document.getElementById(`tbody-${hi}-${vi}`);
+        if (!tbody) return;
+        tbody.innerHTML = '';
+        variety.rows.forEach((row, ri) => {
+          const tr = document.createElement('tr');
+          const fields = ['stage','flowerDate','flowerCount','fruitSet','harvestStart','harvestEnd','memo'];
+          tr.innerHTML = fields.map(f => {
+            const val = row[f] ?? '';
+            return `<td contenteditable="true" data-h="${hi}" data-v="${vi}" data-r="${ri}" data-f="${f}" onblur="cellEdit(this)">${escHtml(val)}</td>`;
+          }).join('');
+          const delTd = document.createElement('td');
+          delTd.innerHTML = `<button class="btn btn-secondary btn-sm" style="color:#c0392b;padding:2px 6px" onclick="deleteRow(${hi},${vi},${ri})">✕</button>`;
+          tr.appendChild(delTd);
+          tbody.appendChild(tr);
+        });
+      }, 0);
+    });
+    main.appendChild(panel);
+  });
+}
+
+function escHtml(str) {
+  return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ========== EDIT ==========
+function cellEdit(td) {
+  const hi = +td.dataset.h, vi = +td.dataset.v, ri = +td.dataset.r, f = td.dataset.f;
+  data.houses[hi].varieties[vi].rows[ri][f] = td.textContent.trim();
+  saveData();
+}
+
+// ========== MODALS ==========
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+document.querySelectorAll('.modal-backdrop').forEach(m => {
+  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+});
+
+function openAddVarietyModal(hi) {
+  currentAddVarietyHouseIdx = hi;
+  document.getElementById('newVarietyName').value = '';
+  document.getElementById('newVarietyPos').value = '';
+  openModal('addVarietyModal');
+}
+function addVariety() {
+  const name = document.getElementById('newVarietyName').value.trim();
+  if (!name) return alert('品種名を入力してください');
+  const pos = document.getElementById('newVarietyPos').value.trim();
+  data.houses[currentAddVarietyHouseIdx].varieties.push({ name, position: pos, notes: [], rows: [] });
+  saveData(); render();
+  closeModal('addVarietyModal');
+}
+
+function addHouse() {
+  const name = document.getElementById('newHouseName').value.trim();
+  if (!name) return alert('ハウス名を入力してください');
+  data.houses.push({ name, varieties: [] });
+  data.activeHouse = data.houses.length - 1;
+  saveData(); render();
+  closeModal('addHouseModal');
+}
+
+function openAddRowModal(hi, vi) {
+  currentAddRowHouseIdx = hi;
+  currentAddRowVarietyIdx = vi;
+  ['newStage','newFlowerDate','newFlowerCount','newFruitSet','newHarvestStart','newHarvestEnd','newMemo'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  openModal('addRowModal');
+}
+function addRow() {
+  const row = {
+    stage: document.getElementById('newStage').value.trim(),
+    flowerDate: document.getElementById('newFlowerDate').value.trim(),
+    flowerCount: document.getElementById('newFlowerCount').value.trim(),
+    fruitSet: document.getElementById('newFruitSet').value.trim(),
+    harvestStart: document.getElementById('newHarvestStart').value.trim(),
+    harvestEnd: document.getElementById('newHarvestEnd').value.trim(),
+    memo: document.getElementById('newMemo').value.trim(),
+  };
+  data.houses[currentAddRowHouseIdx].varieties[currentAddRowVarietyIdx].rows.push(row);
+  saveData(); render();
+  closeModal('addRowModal');
+}
+
+function openAddNoteModal(hi, vi) {
+  currentAddNoteHouseIdx = hi;
+  currentAddNoteVarietyIdx = vi;
+  document.getElementById('newNoteText').value = '';
+  openModal('addNoteModal');
+}
+function addNote() {
+  const text = document.getElementById('newNoteText').value.trim();
+  if (!text) return alert('メモを入力してください');
+  data.houses[currentAddNoteHouseIdx].varieties[currentAddNoteVarietyIdx].notes.push(text);
+  saveData(); render();
+  closeModal('addNoteModal');
+}
+
+// ========== DELETE ==========
+function deleteHouse(hi) {
+  if (!confirm(`「${data.houses[hi].name}」を削除しますか？`)) return;
+  data.houses.splice(hi, 1);
+  data.activeHouse = Math.max(0, Math.min(data.activeHouse, data.houses.length - 1));
+  saveData(); render();
+}
+function deleteVariety(hi, vi) {
+  const v = data.houses[hi].varieties[vi];
+  if (!confirm(`「${v.name}${v.position ? ' ' + v.position : ''}」を削除しますか？`)) return;
+  data.houses[hi].varieties.splice(vi, 1);
+  saveData(); render();
+}
+function deleteRow(hi, vi, ri) {
+  data.houses[hi].varieties[vi].rows.splice(ri, 1);
+  saveData(); render();
+}
+
+// ========== CSV ==========
+function exportCSV(hi) {
+  const house = data.houses[hi];
+  let csv = '\uFEFF'; // BOM
+  house.varieties.forEach(v => {
+    csv += `■ ${v.name}${v.position ? ' ' + v.position : ''}\n`;
+    csv += '段,開花日,花数,着花数,収穫開始,収穫終了,備考\n';
+    v.rows.forEach(r => {
+      csv += [r.stage, r.flowerDate, r.flowerCount, r.fruitSet, r.harvestStart, r.harvestEnd, r.memo].map(s => `"${(s??'').replace(/"/g,'""')}"`).join(',') + '\n';
+    });
+    if (v.notes.length) csv += v.notes.map(n => `※ ${n}`).join('\n') + '\n';
+    csv += '\n';
+  });
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${house.name}_開花記録.csv`;
+  a.click();
+}
+
+// ========== INIT ==========
+loadData();
+render();
+</script>
+</body>
+</html>
